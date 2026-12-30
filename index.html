@@ -13,10 +13,16 @@
   <h1>♠ 德扑练习 ♥</h1>
   <div class="sub">纯练习 · 无筹码 · 无充值</div>
 
-  <a class="entry" id="toPlay" href="play.html" style="border-color:#C96442">
-    <h2>🤖 对战 AI 牌手阿澄 <span class="tag" style="background:#C96442">NEW</span></h2>
-    <p>10 手完整单挑，下注、加注、全下实时进行。<br>打完把链接发给朋友，<b>同样的牌</b>，比谁从阿澄那里赢得多。</p>
+  <a class="entry" id="toSix" href="six.html" style="border-color:#4D6BFE">
+    <h2>🃏 AI 牌桌 · 6 人局 <span class="tag" style="background:#4D6BFE">NEW</span></h2>
+    <p>你 vs 克劳德55、吉皮提5、深度求索R2、格洛克4、杰米尼3。<br>5 个 AI 性格各异、边打边聊。朋友用<b>同样的牌</b>来比谁赢得多。</p>
     <span class="go">入座开打 →</span>
+  </a>
+
+  <a class="entry" id="toPlay" href="play.html" style="border-color:#C96442">
+    <h2>🤖 单挑克劳德55</h2>
+    <p>1 对 1 完整单挑，适合新手练手。<br>打完把链接发给朋友，<b>同样的牌</b>，比谁赢得多。</p>
+    <span class="go">开始单挑 →</span>
   </a>
 
   <a class="entry" id="toPk" href="pk.html">
@@ -31,12 +37,12 @@
     <span class="go">开始测评 →</span>
   </a>
 
-  <div class="foot">本页仅供德扑规则学习与练习，不涉及任何真实货币或虚拟筹码。</div>
+  <div class="foot">本页仅供德扑规则学习与练习，不涉及任何真实货币或虚拟筹码。所有角色均为虚构的 AI 牌手，名称仅为趣味致敬，与相关公司及其产品无关，也并非由其模型驱动。</div>
 
   <script src="poker.js"></script>
   <script>
     // 透传邀请参数
-    ['toPlay', 'toPk', 'toRank'].forEach(function (id) {
+    ['toSix', 'toPlay', 'toPk', 'toRank'].forEach(function (id) {
       var a = document.getElementById(id);
       if (location.search) a.href += location.search;
     });
