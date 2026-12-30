@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>德扑同题 PK：同样 10 手牌，看谁更准</title>
+<meta name="description" content="纯练习 · 无筹码 · 无充值。对手下注了，你跟还是弃？和朋友打同样的牌比决策。">
+<link rel="stylesheet" href="style.css">
+<script>var _hmt=_hmt||[];(function(){var id="YOUR_BAIDU_ID";if(id.indexOf("YOUR_")===0)return;var hm=document.createElement("script");hm.src="https://hm.baidu.com/hm.js?"+id;var s=document.getElementsByTagName("script")[0];s.parentNode.insertBefore(hm,s);})();</script>
+</head>
+<body>
+  <h1>⚔️ 德扑同题 PK</h1>
+  <div class="sub">纯练习 · 无筹码 · 无充值</div>
+
+  <!-- 开始页 -->
+  <section id="intro">
+    <div class="panel hidden" id="challengeBox" style="border:1px solid #e0902a"></div>
+    <div class="panel">
+      <h2>玩法</h2>
+      每手牌，<b>对手下了一注</b>。根据你的手牌、公共牌、对手的出牌风格和底池大小，决定<b>跟注</b>还是<b>弃牌</b>。<br>
+      判断标准很简单：<b>你的胜率够不够覆盖跟注的代价</b>（底池赔率）。一共 10 手，每手对了得 10 分。<br>
+      打完把挑战链接发给朋友，<b>他打的是同样的 10 手牌</b>。
+    </div>
+    <div class="panel">
+      你的昵称（显示在挑战里）
+      <input id="nick" maxlength="10" placeholder="比如：河牌杀手">
+    </div>
+    <div class="btns"><button class="big" id="btnStart">开始</button></div>
+  </section>
+
+  <!-- 对局页 -->
+  <section id="play" class="hidden">
+    <div class="top"><span id="handNo"></span><span id="curScore"></span></div>
+    <div class="progress"><i id="bar" style="width:0"></i></div>
+    <div class="table">
+      <div class="label" id="boardLabel">公共牌</div>
+      <div class="row" id="board"></div>
+      <div class="label">你的手牌</div>
+      <div class="row" id="hero"></div>
+    </div>
+    <div class="info">
+      <div><b id="pot"></b>底池 (BB)</div>
+      <div><b id="bet"></b>对手下注 (BB)</div>
+      <div><b id="style"></b>对手风格</div>
+    </div>
+    <div class="panel" style="font-size:13px;padding:10px 14px" id="spotDesc"></div>
+    <div class="btns" id="choice">
+      <button class="red big" id="btnFold">弃牌</button>
+      <button class="green big" id="btnCall">跟注</button>
+    </div>
+    <div id="feedback"></div>
+    <div class="btns"><button class="hidden" id="btnNext">下一手</button></div>
+  </section>
+
+  <!-- 结果页 -->
+  <section id="result" class="hidden">
+    <div class="panel center">
+      <div id="resName" style="opacity:.8"></div>
+      <div class="score" id="resScore"></div>
+      <div id="resLine"></div>
+      <div class="grid" id="resGrid"></div>
+      <div style="font-size:12px;opacity:.6">绿 = 正确　黄 = 边缘（都算对）　红 = 错误</div>
+    </div>
+    <div class="panel hidden" id="vsBox"></div>
+    <div class="btns">
+      <button class="blue" id="btnShare">📨 复制挑战链接</button>
+      <button id="btnPoster">🖼 生成海报</button>
+    </div>
+    <div class="panel arrowtip hidden" id="shareTip">
+      <div class="arrow">↗</div>
+      <div id="shareTipText"></div>
+    </div>
+    <div class="btns"><button class="gray" id="btnNew">🔄 换一套新题</button></div>
+  </section>
+
+  <a class="home" href="index.html">← 返回首页</a>
+  <div class="foot">本页仅供德扑规则学习与练习，不涉及任何真实货币或虚拟筹码。</div>
+
+  <script src="qrcode.js"></script>
+  <script src="poker.js"></script>
+  <script>
+  (function () {
+    var P = Poker, $ = P.$, N = 10;
+    var ACT = { c: '跟注', f: '弃牌' };
+
+    // ---- 读取挑战参数 ----
+    var seed = parseInt(P.qs('s'), 10);
+    var oppName = P.qs('n').slice(0, 10) || '神秘牌手';
+    var oppAns = P.qs('a');
+    var isChallenge = !isNaN(seed) && /^[cf]{10}$/.test(oppAns);
+    if (isNaN(seed)) seed = Math.floor(Math.random() * 1e9);
+
+    var spots = [], answers = '', idx = 0, score = 0, evLoss = 0, grid = [];
+    function buildSpots() { spots = []; for (var i = 0; i < N; i++) spots.push(P.genSpot(seed * 31 + i)); }
+    buildSpots();
+
+    function scoreOf(ans) {
+      var s = 0, ev = 0, g = [];
+      for (var i = 0; i < N; i++) {
+        var j = P.judgeSpot(spots[i], ans[i]);
+        if (j.ok) s += 10; ev += j.evLoss;
+        g.push(j.ok ? (j.edge ? 'edge' : 'ok') : 'bad');
+      }
+      return { score: s, ev: ev, grid: g };
+    }
+
+    // ---- 开始页 ----
+    $('nick').value = P.store('nick') || '';
+    if (isChallenge) {
+      var o = scoreOf(oppAns);
+      $('challengeBox').classList.remove('hidden');
+      $('challengeBox').innerHTML = '🔥 <b>' + P.esc(oppName) + '</b> 向你发起挑战！<br>TA 在这 10 手牌里拿了 <b style="color:#ffd54a;font-size:20px">' +
+        o.score + ' 分</b>。同样的牌，你能赢 TA 吗？';
+      $('btnStart').textContent = '接受挑战';
+      P.track('pk', 'open_challenge', 'g' + P.Track.gen);
+    }
+    $('btnStart').onclick = function () {
+      P.store('nick', $('nick').value.trim());
+      $('intro').classList.add('hidden');
+      $('play').classList.remove('hidden');
+      P.track('pk', 'start', isChallenge ? 'challenge' : 'new');
+      showSpot();
+    };
+
+    // ---- 对局 ----
+    function showSpot() {
+      var sp = spots[idx];
+      $('handNo').textContent = '第 ' + (idx + 1) + ' / ' + N + ' 手 · ' + sp.street;
+      $('curScore').textContent = '得分 ' + score;
+      $('bar').style.width = (idx / N * 100) + '%';
+      $('boardLabel').textContent = '公共牌（' + sp.street + '）';
+      $('board').innerHTML = P.cardsHTML(sp.board, 5);
+      $('hero').innerHTML = P.cardsHTML(sp.hero);
+      $('pot').textContent = sp.pot;
+      $('bet').textContent = sp.bet;
+      $('style').textContent = P.RANGES[sp.rangeId].name;
+      $('spotDesc').innerHTML = '对手风格：' + P.RANGES[sp.rangeId].desc + '。<br>你跟注要投入 <b>' + sp.bet +
+        '</b> BB，赢了能拿下 <b>' + (sp.pot + sp.bet * 2) + '</b> BB（含你自己的跟注）。';
+      $('choice').classList.remove('hidden');
+      $('feedback').innerHTML = '';
+      $('btnNext').classList.add('hidden');
+    }
+
+    function answer(ch) {
+      var sp = spots[idx], j = P.judgeSpot(sp, ch);
+      answers += ch;
+      if (j.ok) score += 10;
+      evLoss += j.evLoss;
+      grid.push(j.ok ? (j.edge ? 'edge' : 'ok') : 'bad');
+      P.track('pk', 'hand', j.ok ? 'ok' : 'bad');
+
+      var cls = j.edge ? 'edge' : j.ok ? 'ok' : 'bad';
+      var title = j.edge ? '🟡 边缘局面，跟弃都算对' : j.ok ? '✅ 正确！' : '❌ 应该' + ACT[sp.ans];
+      var why;
+      if (sp.ans === 'c') why = '你的胜率高于赔率要求，长期跟注是赚的。';
+      else if (sp.ans === 'f') why = '你的胜率不够覆盖跟注成本，长期跟注是亏的。';
+      else why = '胜率和赔率要求几乎一样，长期看差别很小。';
+      var ev = sp.evCall;
+      var html = '<div class="fb ' + cls + '"><div class="t">' + title + '</div>' +
+        '你的胜率约 <b>' + P.pct(sp.eq) + '</b>（面对' + P.RANGES[sp.rangeId].name + '的对手）｜跟注需要 ≥ <b>' + P.pct(sp.need) + '</b><br>' +
+        '跟注的期望值：<b>' + (ev >= 0 ? '+' : '') + ev.toFixed(1) + ' BB</b>，弃牌：0 BB<br>' + why;
+      if (isChallenge) {
+        var oc = oppAns[idx], oj = P.judgeSpot(sp, oc);
+        html += '<br>' + P.esc(oppName) + ' 选的是：<b>' + ACT[oc] + '</b> ' + (oj.ok ? '✅' : '❌');
+      }
+      // 揭晓：仅当选择跟注时才“看到”结果，弃牌时作为参考
+      var res = sp.result > 0 ? '你会赢' : sp.result < 0 ? '你会输' : '平分';
+      html += '<div class="reveal">对手实际：' + P.cardsHTML(sp.villain, 0, { small: true }) + '</div>' +
+        '<div class="reveal">发完牌：' + P.cardsHTML(sp.runout, 0, { small: true }) + '</div>' +
+        '<div style="font-size:13px;opacity:.85">→ 如果跟到底，' + res + '（你：' + sp.heroCat + ' / 对手：' + sp.villCat + '）。单局结果有运气，<b>决策对了长期就赚</b>。</div></div>';
+      $('feedback').innerHTML = html;
+      $('choice').classList.add('hidden');
+      $('curScore').textContent = '得分 ' + score;
+      $('btnNext').textContent = idx === N - 1 ? '查看结果' : '下一手';
+      $('btnNext').classList.remove('hidden');
+    }
+    $('btnFold').onclick = function () { answer('f'); };
+    $('btnCall').onclick = function () { answer('c'); };
+    $('btnNext').onclick = function () {
+      idx++;
+      if (idx < N) { showSpot(); window.scrollTo(0, 0); } else showResult();
+    };
+
+    // ---- 结果 ----
+    var myName, myLink, verdict = '';
+    function gridHTML(g) { return g.map(function (x) { return '<i class="g-' + x + '"></i>'; }).join(''); }
+    function showResult() {
+      $('play').classList.add('hidden');
+      $('result').classList.remove('hidden');
+      window.scrollTo(0, 0);
+      myName = P.store('nick') || '神秘牌手';
+      var correct = grid.filter(function (g) { return g !== 'bad'; }).length;
+      $('resName').textContent = myName;
+      $('resScore').textContent = score + ' 分';
+      $('resLine').innerHTML = '正确 ' + correct + ' / ' + N + ' 手 · 期望值损失 <b>' + evLoss.toFixed(1) + ' BB</b>';
+      $('resGrid').innerHTML = gridHTML(grid);
+      if (isChallenge) {
+        var o = scoreOf(oppAns);
+        var win = score > o.score || (score === o.score && evLoss < o.ev - 0.05);
+        var tie = score === o.score && Math.abs(evLoss - o.ev) <= 0.05;
+        verdict = tie ? '平局' : win ? '你赢了 🎉' : '你输了 😤';
+        $('vsBox').classList.remove('hidden');
+        $('vsBox').innerHTML = '<div class="center" style="font-size:20px;font-weight:800">' + verdict + '</div>' +
+          '<div class="vs"><div><div class="name">' + P.esc(myName) + '</div><div class="pts">' + score + '</div><div style="font-size:12px">损失 ' + evLoss.toFixed(1) + ' BB</div><div class="grid">' + gridHTML(grid) + '</div></div>' +
+          '<div><div class="name">' + P.esc(oppName) + '</div><div class="pts">' + o.score + '</div><div style="font-size:12px">损失 ' + o.ev.toFixed(1) + ' BB</div><div class="grid">' + gridHTML(o.grid) + '</div></div></div>' +
+          '<div class="center" style="font-size:12px;opacity:.6;margin-top:6px">同分时，期望值损失少的赢</div>';
+        $('btnShare').textContent = win ? '📨 发给 TA 炫耀一下' : '📨 把战绩发回给 TA';
+        P.track('pk', 'finish_challenge', win ? 'win' : tie ? 'tie' : 'lose');
+      } else P.track('pk', 'finish_new', String(score));
+      myLink = P.Track.url('pk.html', 's=' + seed + '&n=' + encodeURIComponent(myName) + '&a=' + answers);
+      try { history.replaceState(null, '', myLink); } catch (e) {}
+    }
+    function shareText() {
+      return (isChallenge ? '同样的 10 手德扑，我 ' + score + ' 分，' + verdict.replace(/ .*/, '') + '！' : '我在德扑同题 PK 拿了 ' + score + ' 分，同样 10 手牌你敢来吗？') + ' ' + myLink;
+    }
+    $('btnShare').onclick = function () {
+      P.track('share', 'pk_copy', 'g' + P.Track.gen);
+      P.copyText(shareText(), function (ok) {
+        $('shareTip').classList.remove('hidden');
+        $('shareTipText').innerHTML = (ok ? '✅ 挑战文案和链接已复制，粘贴到微信聊天或群里即可。<br>' : '复制失败，请长按地址栏复制。<br>') +
+          '也可以点右上角 <b>···</b> 直接转发本页。';
+      });
+    };
+    $('btnPoster').onclick = function () {
+      P.track('share', 'pk_poster', 'g' + P.Track.gen);
+      var lines = ['期望值损失 ' + evLoss.toFixed(1) + ' BB'];
+      if (isChallenge) lines.push('对战 ' + oppName + '：' + verdict.replace(/ .*/, ''));
+      P.showPoster(P.makePoster({
+        title: '德扑同题 PK', name: myName, big: score + '分',
+        sub: '10 手牌决策 · 正确 ' + grid.filter(function (g) { return g !== 'bad'; }).length + ' 手',
+        lines: lines, grid: grid, gridLabel: '每手决策（绿 = 对　黄 = 边缘　红 = 错）',
+        url: myLink, cta: '长按识别二维码，同样 10 手牌来挑战我'
+      }));
+    };
+    $('btnNew').onclick = function () { location.href = P.Track.url('pk.html'); };
+  })();
+  </script>
+</body>
+</html>

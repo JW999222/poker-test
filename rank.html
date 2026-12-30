@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>德扑段位测评：20 题测出你的真实水平</title>
+<meta name="description" content="纯练习 · 无筹码 · 无充值。决策、读牌、牌感三项测试，生成你的德扑段位海报。">
+<link rel="stylesheet" href="style.css">
+<script>var _hmt=_hmt||[];(function(){var id="YOUR_BAIDU_ID";if(id.indexOf("YOUR_")===0)return;var hm=document.createElement("script");hm.src="https://hm.baidu.com/hm.js?"+id;var s=document.getElementsByTagName("script")[0];s.parentNode.insertBefore(hm,s);})();</script>
+</head>
+<body>
+  <h1>🏆 德扑段位测评</h1>
+  <div class="sub">纯练习 · 无筹码 · 无充值</div>
+
+  <section id="intro">
+    <div class="panel">
+      <h2>20 道题，测 3 项能力</h2>
+      <span class="tag">决策 ×10</span> 对手下注了，跟还是弃？<br>
+      <span class="tag">读牌 ×5</span> 摊牌时谁的牌大？<br>
+      <span class="tag">牌感 ×5</span> 估一估你现在的胜率<br>
+      每题 5 分，满分 100，测完生成你的<b>段位海报</b>。
+    </div>
+    <div class="panel">
+      你的昵称（显示在海报上）
+      <input id="nick" maxlength="10" placeholder="比如：河牌杀手">
+    </div>
+    <div class="btns"><button class="big" id="btnStart">开始测评</button></div>
+  </section>
+
+  <section id="quiz" class="hidden">
+    <div class="top"><span id="qNo"></span><span id="qScore"></span></div>
+    <div class="progress"><i id="bar" style="width:0"></i></div>
+    <div id="qBody"></div>
+    <div id="feedback"></div>
+    <div class="btns"><button class="hidden" id="btnNext">下一题</button></div>
+  </section>
+
+  <section id="result" class="hidden">
+    <div class="panel center">
+      <div id="resName" style="opacity:.8"></div>
+      <div style="font-size:15px;margin-top:4px">你的德扑段位</div>
+      <div class="score" id="resTier"></div>
+      <div id="resScore" style="font-size:18px;font-weight:700"></div>
+      <div id="resDesc" style="opacity:.85;margin-top:4px"></div>
+    </div>
+    <div class="panel" id="resCats"></div>
+    <div class="btns">
+      <button id="btnPoster">🖼 生成段位海报</button>
+      <button class="blue" id="btnShare">📨 复制链接邀请朋友</button>
+    </div>
+    <div class="panel arrowtip hidden" id="shareTip">
+      <div class="arrow">↗</div>
+      <div id="shareTipText"></div>
+    </div>
+    <div class="btns">
+      <button class="gray" id="btnAgain">🔄 再测一次</button>
+      <button class="green" id="btnToPk">⚔️ 去和朋友 PK</button>
+    </div>
+  </section>
+
+  <a class="home" href="index.html">← 返回首页</a>
+  <div class="foot">本页仅供德扑规则学习与练习，不涉及任何真实货币或虚拟筹码。</div>
+
+  <script src="qrcode.js"></script>
+  <script src="poker.js"></script>
+  <script>
+  (function () {
+    var P = Poker, $ = P.$;
+    var TIERS = [
+      [0, '青铜', '刚上牌桌，规则还要多熟悉'],
+      [40, '白银', '懂规则，但决策主要靠感觉'],
+      [55, '黄金', '有牌感了，开始会算赔率'],
+      [70, '铂金', '决策靠谱，牌桌上的稳定选手'],
+      [80, '钻石', '算得清赔率，读得懂牌面'],
+      [90, '大师', '几乎不犯错，朋友都怕跟你打'],
+      [100, '王者', '满分！请收下我的膝盖']
+    ];
+    var CATS = { spot: '决策', sd: '读牌', est: '牌感' };
+    var ACT = { c: '跟注', f: '弃牌' };
+
+    // 题目顺序：决策和其他题穿插
+    var ORDER = ['spot', 'sd', 'spot', 'est', 'spot', 'spot', 'sd', 'est', 'spot', 'spot',
+                 'sd', 'est', 'spot', 'spot', 'sd', 'est', 'spot', 'sd', 'spot', 'est'];
+    var seed = Math.floor(Math.random() * 1e9);
+    var qs = ORDER.map(function (t, i) {
+      var s = seed * 37 + i;
+      return { type: t, d: t === 'spot' ? P.genSpot(s) : t === 'sd' ? P.genShowdown(s) : P.genEstimate(s) };
+    });
+    var idx = 0, score = 0, catOk = { spot: 0, sd: 0, est: 0 }, catN = { spot: 10, sd: 5, est: 5 }, grid = [];
+
+    $('nick').value = P.store('nick') || '';
+    $('btnStart').onclick = function () {
+      P.store('nick', $('nick').value.trim());
+      $('intro').classList.add('hidden');
+      $('quiz').classList.remove('hidden');
+      P.track('rank', 'start');
+      showQ();
+    };
+
+    function showQ() {
+      var q = qs[idx], d = q.d, h = '';
+      $('qNo').innerHTML = '第 ' + (idx + 1) + ' / 20 题 <span class="tag">' + CATS[q.type] + '</span>';
+      $('qScore').textContent = '得分 ' + score;
+      $('bar').style.width = (idx / 20 * 100) + '%';
+      if (q.type === 'spot') {
+        h = '<div class="table"><div class="label">公共牌（' + d.street + '）</div><div class="row">' + P.cardsHTML(d.board, 5) +
+          '</div><div class="label">你的手牌</div><div class="row">' + P.cardsHTML(d.hero) + '</div></div>' +
+          '<div class="info"><div><b>' + d.pot + '</b>底池 (BB)</div><div><b>' + d.bet + '</b>对手下注 (BB)</div><div><b>' + P.RANGES[d.rangeId].name + '</b>对手风格</div></div>' +
+          '<div class="panel" style="font-size:13px;padding:10px 14px">对手风格：' + P.RANGES[d.rangeId].desc + '。跟注投入 <b>' + d.bet + '</b> BB，赢了拿下 <b>' + (d.pot + 2 * d.bet) + '</b> BB。</div>' +
+          '<div class="btns" id="opts"><button class="red big" data-v="f">弃牌</button><button class="green big" data-v="c">跟注</button></div>';
+      } else if (q.type === 'sd') {
+        h = '<div class="table"><div class="label">公共牌（河牌）</div><div class="row">' + P.cardsHTML(d.board) + '</div>' +
+          '<div style="display:flex;justify-content:space-around"><div><div class="label">玩家 A</div><div class="row">' + P.cardsHTML(d.a) + '</div></div>' +
+          '<div><div class="label">玩家 B</div><div class="row">' + P.cardsHTML(d.b) + '</div></div></div></div>' +
+          '<div class="panel center" style="padding:10px">摊牌了，谁赢？</div>' +
+          '<div class="btns" id="opts"><button class="blue" data-v="A">A 赢</button><button class="gray" data-v="T">平分</button><button class="blue" data-v="B">B 赢</button></div>';
+      } else {
+        h = '<div class="table"><div class="label">公共牌（翻牌）</div><div class="row">' + P.cardsHTML(d.board, 5) +
+          '</div><div class="label">你的手牌</div><div class="row">' + P.cardsHTML(d.hero) + '</div></div>' +
+          '<div class="panel center" style="padding:10px">对手是<b>任意两张牌</b>，发完转牌和河牌，你的胜率大约是？</div>' +
+          '<div id="opts">' + P.EQ_BUCKETS.map(function (b, i) { return '<div class="btns" style="margin:6px 0"><button class="opt" data-v="' + i + '">' + b.label + '</button></div>'; }).join('') + '</div>';
+      }
+      $('qBody').innerHTML = h;
+      $('feedback').innerHTML = '';
+      $('btnNext').classList.add('hidden');
+      Array.prototype.forEach.call(document.querySelectorAll('#opts button'), function (b) {
+        b.onclick = function () { answer(b.getAttribute('data-v'), b); };
+      });
+    }
+
+    function answer(v, btn) {
+      var q = qs[idx], d = q.d, ok, edge = false, title, body;
+      if (q.type === 'spot') {
+        var j = P.judgeSpot(d, v); ok = j.ok; edge = j.edge;
+        title = edge ? '🟡 边缘局面，跟弃都算对' : ok ? '✅ 正确！' : '❌ 应该' + ACT[d.ans];
+        body = '你的胜率约 <b>' + P.pct(d.eq) + '</b> ｜ 跟注需要 ≥ <b>' + P.pct(d.need) + '</b><br>跟注期望值 <b>' +
+          (d.evCall >= 0 ? '+' : '') + d.evCall.toFixed(1) + ' BB</b>，弃牌 0 BB。';
+      } else if (q.type === 'sd') {
+        ok = v === d.ans;
+        var who = { A: 'A 赢', B: 'B 赢', T: '平分' }[d.ans];
+        title = ok ? '✅ 正确！' : '❌ 正确答案：' + who;
+        body = 'A：<b>' + d.catA + '</b> ｜ B：<b>' + d.catB + '</b>' + (d.catA === d.catB ? '<br>牌型相同时，比组成最大 5 张牌的点数（对子大小、踢脚）。' : '');
+      } else {
+        ok = +v === d.ans;
+        title = ok ? '✅ 正确！' : '❌ 正确答案：' + P.EQ_BUCKETS[d.ans].label;
+        body = '实际胜率约 <b>' + P.pct(d.eq) + '</b>（对任意两张牌）。';
+      }
+      if (ok) { score += 5; catOk[q.type]++; }
+      grid.push(ok ? (edge ? 'edge' : 'ok') : 'bad');
+      P.track('rank', 'q_' + q.type, ok ? 'ok' : 'bad');
+      Array.prototype.forEach.call(document.querySelectorAll('#opts button'), function (b) { b.disabled = true; });
+      if (btn.classList.contains('opt')) btn.classList.add(ok ? 'right' : 'wrong');
+      $('feedback').innerHTML = '<div class="fb ' + (edge ? 'edge' : ok ? 'ok' : 'bad') + '"><div class="t">' + title + '</div>' + body + '</div>';
+      $('qScore').textContent = '得分 ' + score;
+      $('btnNext').textContent = idx === 19 ? '查看我的段位' : '下一题';
+      $('btnNext').classList.remove('hidden');
+    }
+    $('btnNext').onclick = function () {
+      idx++;
+      if (idx < 20) { showQ(); window.scrollTo(0, 0); } else showResult();
+    };
+
+    var tier, myName, myLink = P.Track.url('rank.html');
+    function showResult() {
+      $('quiz').classList.add('hidden');
+      $('result').classList.remove('hidden');
+      window.scrollTo(0, 0);
+      for (var i = TIERS.length - 1; i >= 0; i--) if (score >= TIERS[i][0]) { tier = TIERS[i]; break; }
+      myName = P.store('nick') || '神秘牌手';
+      $('resName').textContent = myName;
+      $('resTier').textContent = tier[1];
+      $('resScore').textContent = score + ' 分';
+      $('resDesc').textContent = tier[2];
+      $('resCats').innerHTML = '<h2>能力拆解</h2>' + ['spot', 'sd', 'est'].map(function (k) {
+        var r = catOk[k] / catN[k];
+        return '<div style="margin:8px 0">' + CATS[k] + '　' + catOk[k] + ' / ' + catN[k] +
+          '<div class="progress"><i style="width:' + (r * 100) + '%"></i></div></div>';
+      }).join('') + '<div class="grid" style="margin-top:10px">' + grid.map(function (g) { return '<i class="g-' + g + '"></i>'; }).join('') + '</div>';
+      P.track('rank', 'finish', tier[1]);
+      try { history.replaceState(null, '', myLink); } catch (e) {}
+    }
+    $('btnPoster').onclick = function () {
+      P.track('share', 'rank_poster', 'g' + P.Track.gen);
+      P.showPoster(P.makePoster({
+        title: '德扑段位测评', name: myName, big: tier[1], sub: score + ' 分 · ' + tier[2],
+        lines: ['决策 ' + catOk.spot + '/10　读牌 ' + catOk.sd + '/5　牌感 ' + catOk.est + '/5'],
+        grid: grid, gridLabel: '20 题答题记录',
+        url: myLink, cta: '长按识别二维码，测测你是什么段位'
+      }));
+    };
+    $('btnShare').onclick = function () {
+      P.track('share', 'rank_copy', 'g' + P.Track.gen);
+      P.copyText('我的德扑段位是【' + tier[1] + '】' + score + ' 分，你是什么段位？' + myLink, function (ok) {
+        $('shareTip').classList.remove('hidden');
+        $('shareTipText').innerHTML = (ok ? '✅ 已复制，粘贴到微信聊天或群里即可。<br>' : '') + '也可以点右上角 <b>···</b> 直接转发本页。';
+      });
+    };
+    $('btnAgain').onclick = function () { location.href = P.Track.url('rank.html'); };
+    $('btnToPk').onclick = function () { location.href = P.Track.url('pk.html'); };
+  })();
+  </script>
+</body>
+</html>
