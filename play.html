@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>对战 AI 牌手阿澄：同样的牌，看谁赢得多</title>
+<meta name="description" content="纯练习 · 无筹码价值 · 无充值。和 AI 牌手阿澄打 10 手单挑，再让朋友用同样的牌来比。">
+<link rel="stylesheet" href="style.css">
+<script>var _hmt=_hmt||[];(function(){var id="YOUR_BAIDU_ID";if(id.indexOf("YOUR_")===0)return;var hm=document.createElement("script");hm.src="https://hm.baidu.com/hm.js?"+id;var s=document.getElementsByTagName("script")[0];s.parentNode.insertBefore(hm,s);})();</script>
+<style>
+  body{padding-top:10px}
+  .seat{display:flex;align-items:center;gap:10px}
+  .who{font-size:13px;line-height:1.4}
+  .who b{font-size:15px}
+  .stack{color:#ffd54a;font-weight:700}
+  .bubble{position:relative;background:#fff;color:#222;border-radius:12px;padding:7px 11px;font-size:14px;line-height:1.45;flex:1;min-height:34px;opacity:0;transition:opacity .2s}
+  .bubble.show{opacity:1}
+  .bubble:before{content:"";position:absolute;left:-7px;top:12px;border:7px solid transparent;border-right-color:#fff;border-left:0}
+  .dots i{display:inline-block;width:5px;height:5px;border-radius:50%;background:#C96442;margin-right:3px;animation:dot 1s infinite}
+  .dots i:nth-child(2){animation-delay:.15s}.dots i:nth-child(3){animation-delay:.3s}
+  @keyframes dot{0%,80%,100%{opacity:.25}40%{opacity:1}}
+  .av .eyes{transform-origin:32px 33px;animation:blink 4.5s infinite}
+  .av.thinking .eyes{animation:none;transform:translate(2px,-2.5px)}
+  @keyframes blink{0%,95%,100%{transform:scaleY(1)}97%{transform:scaleY(.1)}}
+  .av{flex:none;filter:drop-shadow(0 2px 4px rgba(0,0,0,.35))}
+  .felt{background:radial-gradient(ellipse at center,#1f7a4d 0%,#145c39 70%);border:6px solid #5a3b1c;border-radius:70px/50px;padding:10px 6px;margin:8px 0;box-shadow:inset 0 0 30px rgba(0,0,0,.5);position:relative}
+  .potline{text-align:center;font-size:13px;margin:4px 0 2px}
+  .potline b{color:#ffd54a;font-size:17px}
+  .betrow{display:flex;justify-content:center;min-height:26px;align-items:center}
+  .bet{display:none;align-items:center;gap:5px;background:rgba(0,0,0,.35);border-radius:12px;padding:2px 10px 2px 4px;font-weight:700;font-size:14px}
+  .bet.on{display:inline-flex}
+  .chip{width:16px;height:16px;border-radius:50%;background:#e0b02a;border:3px dashed #fff;display:inline-block}
+  .chipfly{position:fixed;width:18px;height:18px;border-radius:50%;background:#e0b02a;border:3px dashed #fff;z-index:20;transition:transform .42s ease-in-out;pointer-events:none}
+  .card.deal{animation:deal .35s ease-out both}
+  .card.flip{animation:flip .5s ease-out both}
+  @keyframes deal{from{transform:translateY(-30px) scale(.6);opacity:0}to{transform:none;opacity:1}}
+  @keyframes flip{0%{transform:rotateY(90deg)}100%{transform:rotateY(0)}}
+  .cards{display:flex;gap:5px;justify-content:center;min-height:50px}
+  .acts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px;min-height:46px}
+  .acts button{padding:11px 4px;font-size:15px;border-radius:12px;line-height:1.2}
+  .acts button small{display:block;font-size:11px;font-weight:400;opacity:.85}
+  .waiting{grid-column:1/-1;text-align:center;opacity:.6;font-size:13px;padding-top:12px}
+  #log{font-size:12px;opacity:.75;line-height:1.6;margin-top:10px;min-height:40px}
+  .glow{box-shadow:0 0 0 3px #ffd54a,0 2px 4px rgba(0,0,0,.4)}
+  .endbox{background:rgba(0,0,0,.35);border-radius:12px;padding:12px 14px;margin-top:10px;line-height:1.7;font-size:14px}
+  .endbox .t{font-size:18px;font-weight:800}
+  .pos{font-size:11px;background:rgba(255,255,255,.15);border-radius:8px;padding:1px 6px;margin-left:4px}
+  .introav{display:flex;flex-direction:column;align-items:center;margin:6px 0 4px}
+  .hands{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:8px;font-size:12px;text-align:center}
+  .hands div{border-radius:8px;padding:4px 0}
+</style>
+</head>
+<body>
+  <!-- 开始页 -->
+  <section id="intro">
+    <h1>对战 AI 牌手</h1>
+    <div class="sub">纯练习 · 筹码无任何价值 · 无充值</div>
+    <div class="introav" id="introAv"></div>
+    <div class="panel" id="greet"></div>
+    <div class="panel hidden" id="challengeBox" style="border:1px solid #e0902a"></div>
+    <div class="panel">
+      <b>规则</b>：单挑无限注德扑，每手双方 100 BB 起，盲注 0.5 / 1，共 10 手，看你最后赢了多少。<br>
+      <b>好友比赛</b>：朋友拿到的是<b>完全一样的牌</b>，比谁从<span class="cname"></span>那里赢得更多。
+    </div>
+    <div class="panel">你的昵称<input id="nick" maxlength="10" placeholder="比如：河牌杀手"></div>
+    <div class="btns"><button class="big" id="btnStart">入座开打</button></div>
+  </section>
+
+  <!-- 牌桌 -->
+  <section id="game" class="hidden">
+    <div class="top"><span id="handNo"></span><span id="total"></span></div>
+    <div class="seat">
+      <div id="aiAv"></div>
+      <div class="who"><b class="cname"></b><span class="pos" id="posA"></span><br>筹码 <span class="stack" id="stackA"></span></div>
+      <div class="bubble" id="bubble"></div>
+    </div>
+    <div class="felt">
+      <div class="cards" id="cardsA"></div>
+      <div class="betrow"><span class="bet" id="betA"></span></div>
+      <div class="row" id="board" style="min-height:64px"></div>
+      <div class="potline">底池 <b id="pot">0</b> BB</div>
+      <div class="betrow"><span class="bet" id="betH"></span></div>
+      <div class="cards" id="cardsH"></div>
+    </div>
+    <div class="seat" style="justify-content:space-between">
+      <div class="who"><b id="heroName">你</b><span class="pos" id="posH"></span></div>
+      <div class="who">筹码 <span class="stack" id="stackH"></span></div>
+    </div>
+    <div class="acts" id="acts"></div>
+    <div id="endBox"></div>
+    <div id="log"></div>
+  </section>
+
+  <!-- 结果 -->
+  <section id="result" class="hidden">
+    <h1>10 手打完了</h1>
+    <div class="panel center">
+      <div id="resName" style="opacity:.8"></div>
+      <div class="score" id="resTotal"></div>
+      <div id="resLine"></div>
+      <div class="hands" id="resHands"></div>
+    </div>
+    <div class="panel" style="display:flex;gap:10px;align-items:center"><div id="byeAv"></div><div id="byeText"></div></div>
+    <div class="panel hidden" id="vsBox"></div>
+    <div class="btns">
+      <button class="blue" id="btnShare">📨 复制挑战链接</button>
+      <button id="btnPoster">🖼 生成海报</button>
+    </div>
+    <div class="panel arrowtip hidden" id="shareTip"><div class="arrow">↗</div><div id="shareTipText"></div></div>
+    <div class="btns"><button class="gray" id="btnNew">🔄 换一套牌再来</button></div>
+  </section>
+
+  <a class="home" href="index.html">← 返回首页</a>
+  <div class="foot">本页仅供德扑规则学习与练习，筹码不具任何价值，不涉及真实货币。</div>
+
+  <script src="qrcode.js"></script>
+  <script src="poker.js"></script>
+  <script>
+  (function () {
+    var P = Poker, $ = P.$, N = 10;
+
+    // ================= 角色设定（改名字只需改这里） =================
+    var C = {
+      name: '阿澄',
+      greet: '你好，我是阿澄 👋 一个喜欢琢磨概率的 AI 牌手。<br>牌桌上我用动作说话；每手牌结束后，我会<b>老实告诉你</b>我刚才是不是在诈唬。我们好好切磋！',
+      think: ['让我想想…', '嗯…算一下赔率', '这个局面有点意思…', '我考虑一下', '稍等，我在算'],
+      check: ['过牌。', '我先看看。', '过。'],
+      call: ['我跟。', '这个价格可以接受，跟。', '跟注，看看下一张。'],
+      fold: ['我弃牌，这手让给你。', '这次我放弃，你请。', '弃了，你打得很有压力。'],
+      flavor: ['你觉得呢？', '我认真算过了。', '轮到你了。', ''],
+      newHand: ['新的一手，祝我们都好运。', '来吧，下一手。', '洗好牌了。', '这手我会更仔细一点。'],
+      bye: function (t) {
+        if (t >= 30) return '今天你是牌桌上的主角，我从你身上学到了不少。下次我会更谨慎的！';
+        if (t > 0) return '你小赢了一些，打得很稳。期待下次再切磋。';
+        if (t === 0) return '不输不赢，很有默契。再来一套？';
+        if (t > -30) return '这次我运气稍好一点。换一套牌，你很可能赢回来。';
+        return '这套牌我手气确实不错，不完全是实力。换套牌再来，我等你。';
+      }
+    };
+    Array.prototype.forEach.call(document.querySelectorAll('.cname'), function (e) { e.textContent = C.name; });
+
+    // ================= 头像（原创圆脸，暖陶土色） =================
+    var MOUTH = { normal: 'M26 42 Q32 46 38 42', happy: 'M25 41 Q32 49 39 41', think: 'M28 43.5 L36 42.5', oops: 'M27 45 Q32 40.5 37 45' };
+    var avN = 0;
+    function avatarSVG(size) {
+      var id = 'ag' + (avN++);
+      return '<svg class="av" width="' + size + '" height="' + size + '" viewBox="0 0 64 64">' +
+        '<defs><radialGradient id="' + id + '" cx="40%" cy="35%" r="70%"><stop offset="0" stop-color="#F2A27F"/><stop offset="1" stop-color="#C96442"/></radialGradient></defs>' +
+        '<circle cx="32" cy="32" r="31" fill="url(#' + id + ')"/>' +
+        '<path d="M14 26 Q20 10 34 11 Q48 12 51 27 Q44 19 33 19 Q22 19 14 26Z" fill="#B4553A" opacity=".55"/>' +
+        '<circle cx="32" cy="35" r="19.5" fill="#FBEFE6"/>' +
+        '<g class="eyes"><ellipse cx="25" cy="33" rx="2.6" ry="2.9" fill="#3b2a22"/><ellipse cx="39" cy="33" rx="2.6" ry="2.9" fill="#3b2a22"/></g>' +
+        '<circle cx="20.5" cy="39.5" r="3" fill="#F2A27F" opacity=".5"/><circle cx="43.5" cy="39.5" r="3" fill="#F2A27F" opacity=".5"/>' +
+        '<path class="mouth" d="' + MOUTH.normal + '" stroke="#3b2a22" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg>';
+    }
+    function mood(m) {
+      var svg = document.querySelector('#aiAv svg'); if (!svg) return;
+      svg.querySelector('.mouth').setAttribute('d', MOUTH[m] || MOUTH.normal);
+      svg.classList.toggle('thinking', m === 'think');
+    }
+    function say(html, m) { $('bubble').innerHTML = html; $('bubble').classList.add('show'); mood(m || 'normal'); }
+    function pickL(a) { return a[Math.floor(Math.random() * a.length)]; }
+
+    // ================= 小工具 =================
+    function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+    function r05(x) { return Math.round(x * 2) / 2; }
+    function fmt(x) { x = Math.round(x * 10) / 10; return x % 1 ? x.toFixed(1) : String(x); }
+    function sgn(x) { return (x > 0 ? '+' : '') + fmt(x); }
+    function other(p) { return p === 'h' ? 'a' : 'h'; }
+    function cardEl(c, cls, delay) { // c 为 null 时画牌背
+      var st = delay > 0 ? ' style="animation-delay:' + delay + 'ms"' : '';
+      if (!c) return '<div class="card back ' + (cls || '') + '"' + st + '></div>';
+      return P.cardHTML(c).replace('class="card', 'class="card ' + (cls || '')).replace('<div ', '<div' + st + ' ');
+    }
+
+    // ================= 读取挑战参数 =================
+    var seed = parseInt(P.qs('s'), 10);
+    var oppName = P.qs('n').slice(0, 10) || '神秘牌手';
+    var oppR = P.qs('r').split('.').map(function (x) { return parseInt(x, 10) / 2; });
+    var isChallenge = !isNaN(seed) && oppR.length === N && oppR.every(function (x) { return !isNaN(x); });
+    if (isNaN(seed)) seed = Math.floor(Math.random() * 1e9);
+    var oppTotal = isChallenge ? oppR.reduce(function (a, b) { return a + b; }, 0) : 0;
+
+    $('introAv').innerHTML = avatarSVG(96);
+    $('greet').innerHTML = C.greet;
+    $('nick').value = P.store('nick') || '';
+    if (isChallenge) {
+      $('challengeBox').classList.remove('hidden');
+      $('challengeBox').innerHTML = '🔥 <b>' + P.esc(oppName) + '</b> 用这套牌和' + C.name + '打了 10 手，结果 <b style="color:#ffd54a;font-size:20px">' + sgn(oppTotal) +
+        ' BB</b>。<br>你拿到的是<b>完全一样的牌</b>，能赢得更多吗？';
+      $('btnStart').textContent = '接受挑战';
+      P.track('play', 'open_challenge', 'g' + P.Track.gen);
+    }
+
+    // ================= 牌局状态与渲染 =================
+    var S, ALL = P.rangeCombos(3);
+    function prePct(h) { // 起手牌强度百分位：0 最强，1 最弱
+      for (var i = 0; i < ALL.length; i++) {
+        var c = ALL[i];
+        if ((c[0].r === h[0].r && c[0].s === h[0].s && c[1].r === h[1].r && c[1].s === h[1].s) ||
+            (c[0].r === h[1].r && c[0].s === h[1].s && c[1].r === h[0].r && c[1].s === h[0].s)) return i / ALL.length;
+      }
+      return 0.5;
+    }
+    function setBet(p) {
+      var el = $(p === 'h' ? 'betH' : 'betA'), v = S.com[p];
+      el.innerHTML = v > 0 ? '<span class="chip"></span>' + fmt(v) : '';
+      el.classList.toggle('on', v > 0);
+    }
+    function renderMoney() {
+      $('stackH').textContent = fmt(S.stack.h); $('stackA').textContent = fmt(S.stack.a);
+      setBet('h'); setBet('a'); $('pot').textContent = fmt(S.pot);
+    }
+    function renderBoard(newFrom) {
+      var h = '';
+      for (var i = 0; i < 5; i++) h += i < S.board ? cardEl(S.B[i], i >= newFrom ? 'deal' : '', (i - newFrom) * 120) : P.cardHTML(null);
+      $('board').innerHTML = h;
+    }
+    function fly(fromEl, toEl) {
+      return new Promise(function (res) {
+        var a = fromEl.getBoundingClientRect(), b = toEl.getBoundingClientRect();
+        var c = document.createElement('div'); c.className = 'chipfly';
+        c.style.left = (a.left + a.width / 2 - 9) + 'px'; c.style.top = (a.top + a.height / 2 - 9) + 'px';
+        document.body.appendChild(c); c.getBoundingClientRect();
+        c.style.transform = 'translate(' + (b.left + b.width / 2 - a.left - a.width / 2) + 'px,' + (b.top + b.height / 2 - a.top - a.height / 2) + 'px)';
+        setTimeout(function () { c.parentNode && c.parentNode.removeChild(c); res(); }, 450);
+      });
+    }
+    async function put(p, amt) {
+      if (amt <= 0) return;
+      S.stack[p] = r05(S.stack[p] - amt); S.com[p] = r05(S.com[p] + amt);
+      await fly($(p === 'h' ? 'stackH' : 'stackA'), $(p === 'h' ? 'betH' : 'betA').parentNode);
+      renderMoney();
+    }
+    async function collect() {
+      var fl = [];
+      if (S.com.h > 0) fl.push(fly($('betH'), $('pot')));
+      if (S.com.a > 0) fl.push(fly($('betA'), $('pot')));
+      if (!fl.length) return;
+      S.com.h && $('betH').classList.remove('on'); S.com.a && $('betA').classList.remove('on');
+      await Promise.all(fl);
+      S.pot = r05(S.pot + S.com.h + S.com.a); S.com = { h: 0, a: 0 };
+      renderMoney();
+    }
+    function logAct(who, text) {
+      var l = S.lines[S.street];
+      S.lines[S.street] = l ? l + ' · ' + who + ' ' + text : STREETS[S.street] + '：' + who + ' ' + text;
+      renderLog();
+    }
+    function renderLog() { $('log').innerHTML = S.lines.filter(Boolean).join('<br>'); }
+    var STREETS = ['翻牌前', '翻牌', '转牌', '河牌'];
+
+    // ================= 行动选项 =================
+    function options(p) {
+      var o = other(p), maxC = Math.max(S.com.h, S.com.a), toCall = r05(maxC - S.com[p]);
+      var stack = S.stack[p], allTo = r05(S.com[p] + stack), potTot = r05(S.pot + S.com.h + S.com.a);
+      var list = [];
+      if (toCall > 0) list.push({ t: 'fold', label: '弃牌', cls: 'red' });
+      if (toCall === 0) list.push({ t: 'check', label: '过牌', cls: 'gray' });
+      else list.push({ t: 'call', label: toCall >= stack ? '跟注全下' : '跟注 ' + fmt(toCall), cls: 'green' });
+      var canRaise = stack > toCall && S.stack[o] > 0 && S.raises < 4;
+      if (canRaise) {
+        var isBet = maxC === 0, seen = {};
+        [[0.5, '½ 池'], [1, '满池']].forEach(function (f) {
+          var to = r05(maxC + Math.max(S.lastRaise, f[0] * (potTot + toCall)));
+          if (to < allTo && !seen[to]) { seen[to] = 1; list.push({ t: 'raise', to: to, label: (isBet ? '下注 ' : '加注到 ') + fmt(to) + '<small>' + f[1] + '</small>', cls: '' }); }
+        });
+        list.push({ t: 'raise', to: allTo, label: '全下<small>' + fmt(stack) + ' BB</small>', cls: 'red', allin: true });
+      }
+      return { list: list, toCall: toCall, maxC: maxC, potTot: potTot, stack: stack, allTo: allTo };
+    }
+    function heroAct(o) {
+      return new Promise(function (res) {
+        $('acts').innerHTML = o.list.map(function (a, i) { return '<button class="' + a.cls + '" data-i="' + i + '">' + a.label + '</button>'; }).join('');
+        Array.prototype.forEach.call($('acts').querySelectorAll('button'), function (b) {
+          b.onclick = function () { $('acts').innerHTML = '<div class="waiting"></div>'; res(o.list[+b.getAttribute('data-i')]); };
+        });
+      });
+    }
+
+    // ================= 阿澄的决策 =================
+    function decide(o, s, board, R) {
+      var x = R();
+      var canRaise = o.list.some(function (a) { return a.t === 'raise'; });
+      function raiseTo(f) { return Math.min(r05(o.maxC + Math.max(S.lastRaise, f * (o.potTot + o.toCall))), o.allTo); }
+      var need = o.toCall / (o.potTot + o.toCall);
+      if (s === 0) {
+        var p = S.aPct; S.aiEq = 1 - p;
+        if (o.maxC <= 1) { // 没人加注过
+          if (p < 0.4 && canRaise && x < 0.85) return { t: 'raise', to: raiseTo(o.toCall > 0 ? 1 : 0.75) };
+          if (o.toCall === 0) return { t: 'check' };
+          return p < 0.85 ? { t: 'call' } : { t: 'fold' };
+        }
+        if (p < 0.06 && canRaise) return { t: 'raise', to: (x < 0.5 || o.toCall >= 15) ? o.allTo : raiseTo(1) };
+        var th = o.toCall >= 20 ? 0.1 : o.toCall > 6 ? 0.22 : 0.4;
+        return p < th ? { t: 'call' } : { t: 'fold' };
+      }
+      var facing = o.toCall > 0;
+      var rid = !facing ? 3 : (o.toCall > 0.6 * o.potTot ? 1 : 2);
+      var eq = P.equity(S.A, board, rid, 400, R); S.aiEq = eq;
+      if (!facing) {
+        if (eq > 0.72) return (x < 0.8 && canRaise) ? { t: 'raise', to: raiseTo(0.75) } : { t: 'check' };
+        if (eq > 0.55) return (x < 0.55 && canRaise) ? { t: 'raise', to: raiseTo(0.5) } : { t: 'check' };
+        if (eq < 0.3 && x < 0.2 && canRaise) return { t: 'raise', to: raiseTo(0.6) }; // 偶尔诈唬
+        return { t: 'check' };
+      }
+      if (eq > 0.8 && canRaise && x < 0.45) return { t: 'raise', to: o.toCall * 3 >= o.allTo - o.maxC ? o.allTo : raiseTo(1) };
+      if (eq >= need + 0.03) return { t: 'call' };
+      if (eq >= need - 0.06 && x < 0.3) return { t: 'call' };
+      return { t: 'fold' };
+    }
+    async function aiAct(o, s) {
+      say('<span class="dots"><i></i><i></i><i></i></span>' + pickL(C.think), 'think');
+      $('acts').innerHTML = '<div class="waiting">' + C.name + ' 思考中…</div>';
+      var R = P.rng(seed * 7919 + S.i * 1009 + (S.aiN++) * 31 + 5); // 可复现：同样的牌 + 同样的打法 = 同样的反应
+      var a = decide(o, s, S.B.slice(0, S.board), R);
+      await sleep(800 + R() * 700);
+      var txt;
+      if (a.t === 'fold') { txt = pickL(C.fold); say(txt, 'oops'); }
+      else if (a.t === 'check') { txt = pickL(C.check); say(txt); }
+      else if (a.t === 'call') { txt = pickL(C.call); say(txt); }
+      else {
+        a.to = Math.min(a.to, o.allTo);
+        txt = a.to >= o.allTo ? '全下 ' + fmt(o.stack) + ' BB。' : (o.maxC === 0 ? '我下注 ' + fmt(a.to) + ' BB。' : '我加注到 ' + fmt(a.to) + '。');
+        say(txt + ' ' + pickL(C.flavor), 'normal');
+      }
+      return a;
+    }
+    async function apply(p, a, acted, o) {
+      var who = p === 'h' ? '你' : C.name;
+      if (a.t === 'fold') { logAct(who, '弃牌'); return 'fold'; }
+      if (a.t === 'check') { acted[p] = true; logAct(who, '过牌'); return; }
+      if (a.t === 'call') { var amt = Math.min(o.toCall, S.stack[p]); await put(p, amt); acted[p] = true; logAct(who, '跟注 ' + fmt(amt)); return; }
+      var to = Math.min(a.to, S.com[p] + S.stack[p]);
+      if (to - o.maxC > S.lastRaise) S.lastRaise = r05(to - o.maxC);
+      await put(p, r05(to - S.com[p]));
+      S.raises++;
+      acted.h = S.stack.h === 0; acted.a = S.stack.a === 0; acted[p] = true;
+      if (p === 'a' && S.aiEq < 0.35) S.aiBluff = true;
+      logAct(who, (S.stack[p] === 0 ? '全下 ' : o.maxC === 0 ? '下注 ' : '加注到 ') + fmt(to));
+    }
+    async function bettingRound(s) {
+      S.raises = 0; S.lastRaise = 1;
+      var actor = s === 0 ? S.btn : other(S.btn);
+      var acted = { h: S.stack.h === 0, a: S.stack.a === 0 };
+      for (var g = 0; g < 30; g++) {
+        if (acted.h && acted.a && (S.com.h === S.com.a || S.stack.h === 0 || S.stack.a === 0)) break;
+        if (S.stack[actor] === 0) { acted[actor] = true; actor = other(actor); continue; }
+        var o = options(actor);
+        if (S.stack[other(actor)] === 0 && o.toCall === 0) break;
+        var a = actor === 'h' ? await heroAct(o) : await aiAct(o, s);
+        if ((await apply(actor, a, acted, o)) === 'fold') return { fold: actor };
+        actor = other(actor);
+      }
+      var d = r05(S.com.h - S.com.a); // 退回没被跟的部分
+      if (d > 0 && S.stack.a === 0) { S.com.h -= d; S.stack.h += d; }
+      if (d < 0 && S.stack.h === 0) { S.com.a += d; S.stack.a -= d; }
+      renderMoney();
+      return {};
+    }
+
+    // ================= 一手牌 =================
+    function aiHandText() {
+      var vis = S.B.slice(0, Math.max(S.board, 0));
+      var cards = S.A.map(P.cardStr).join(' ');
+      return vis.length >= 3 ? cards + '（' + P.catName(P.evalHand(S.A.concat(vis))) + '）' : cards;
+    }
+    function revealAI() {
+      $('cardsA').innerHTML = cardEl(S.A[0], 'flip sm') + cardEl(S.A[1], 'flip sm', 80);
+    }
+    async function playHand(i) {
+      var R = P.rng(seed * 131 + i * 977 + 17), d = P.fullDeck();
+      for (var k = d.length - 1; k > 0; k--) { var j = Math.floor(R() * (k + 1)), t = d[k]; d[k] = d[j]; d[j] = t; }
+      S = { i: i, H: d.slice(0, 2), A: d.slice(2, 4), B: d.slice(4, 9), btn: i % 2 === 0 ? 'h' : 'a',
+        stack: { h: 100, a: 100 }, com: { h: 0, a: 0 }, pot: 0, board: 0, street: 0, lines: [], aiBluff: false, aiEq: 0.5, aiN: 0 };
+      S.aPct = prePct(S.A);
+      $('handNo').innerHTML = '第 ' + (i + 1) + ' / ' + N + ' 手';
+      $('posH').textContent = S.btn === 'h' ? '小盲·庄' : '大盲';
+      $('posA').textContent = S.btn === 'a' ? '小盲·庄' : '大盲';
+      $('endBox').innerHTML = ''; $('acts').innerHTML = '<div class="waiting">发牌中…</div>';
+      $('cardsA').innerHTML = ''; $('cardsH').innerHTML = ''; renderBoard(5); renderMoney(); renderLog();
+      say(pickL(C.newHand), 'normal');
+      await sleep(400);
+      $('cardsH').innerHTML = cardEl(S.H[0], 'deal') + cardEl(S.H[1], 'deal', 240);
+      $('cardsA').innerHTML = cardEl(null, 'deal sm', 120) + cardEl(null, 'deal sm', 360);
+      await sleep(600);
+      var sb = S.btn, bb = other(sb);
+      await put(sb, 0.5); await put(bb, 1);
+      for (var s = 0; s < 4; s++) {
+        S.street = s;
+        if (s > 0) {
+          await collect();
+          var before = S.board; S.board = s === 1 ? 3 : s === 2 ? 4 : 5;
+          renderBoard(before); await sleep(500 + (S.board - before) * 150);
+        }
+        if (s > 0 && (S.stack.h === 0 || S.stack.a === 0)) { await sleep(500); continue; } // 有人全下，直接发完
+        var r = await bettingRound(s);
+        if (r.fold) { await collect(); return endByFold(r.fold); }
+      }
+      await collect();
+      return showdown();
+    }
+    async function award(p, amount) {
+      await fly($('pot'), $(p === 'h' ? 'stackH' : 'stackA'));
+      S.stack[p] = r05(S.stack[p] + amount); S.pot = 0; renderMoney();
+    }
+    async function endByFold(folder) {
+      var winner = other(folder), pot = S.pot;
+      await award(winner, pot);
+      var net = r05(S.stack.h - 100), html, aiWord;
+      if (folder === 'a') {
+        var heroBet = S.lines.join('').indexOf('你 下注') >= 0 || S.lines.join('').indexOf('你 加注') >= 0 || S.lines.join('').indexOf('你 全下') >= 0;
+        if (!heroBet) aiWord = '这手起手牌太弱了，我直接放弃，省点筹码。';
+        else aiWord = S.aiEq > 0.5 ? '这手我其实不差，但这个价格我算下来不划算。你打得好！' : '你下注很有压迫感，我手里确实一般，放弃了。';
+        html = '<div class="t" style="color:#43b581">' + C.name + ' 弃牌，你赢下底池 ' + sgn(net) + ' BB</div>';
+        say(aiWord, 'oops');
+      } else {
+        html = '<div class="t" style="color:#e05252">你弃牌了，本手 ' + sgn(net) + ' BB</div>';
+        say('这手我赢下了。想知道我拿的是什么吗？', 'happy');
+      }
+      html += '<div id="peek"></div>';
+      showEnd(html, folder === 'h' ? true : false);
+      return net;
+    }
+    async function showdown() {
+      revealAI(); await sleep(700);
+      var full = S.B;
+      var hs = P.evalHand(S.H.concat(full)), as = P.evalHand(S.A.concat(full));
+      var pot = S.pot, net, html;
+      if (hs > as) { await award('h', pot); $('cardsH').querySelectorAll('.card').forEach(function (c) { c.classList.add('glow'); }); }
+      else if (hs < as) { await award('a', pot); $('cardsA').querySelectorAll('.card').forEach(function (c) { c.classList.add('glow'); }); }
+      else { S.stack.h = r05(S.stack.h + pot / 2); S.stack.a = r05(S.stack.a + pot / 2); S.pot = 0; renderMoney(); }
+      net = r05(S.stack.h - 100);
+      var hc = P.catName(hs), ac = P.catName(as);
+      if (hs > as) { html = '<div class="t" style="color:#43b581">你赢了！' + sgn(net) + ' BB</div>你：' + hc + ' ｜ ' + C.name + '：' + ac; say(S.aiBluff ? '被你抓到了！刚才我确实是在诈唬 😅 ' : '漂亮！你的' + hc + '赢了。', 'oops'); }
+      else if (hs < as) { html = '<div class="t" style="color:#e05252">' + C.name + ' 赢了，' + sgn(net) + ' BB</div>你：' + hc + ' ｜ ' + C.name + '：' + ac; say('我是' + ac + '，这次牌运在我这边。', 'happy'); }
+      else { html = '<div class="t">平分底池</div>双方都是 ' + hc; say('平分，很有默契。', 'happy'); }
+      showEnd(html, false);
+      return net;
+    }
+    var nextResolve;
+    function showEnd(html, canPeek) {
+      var last = S.i === N - 1;
+      $('acts').innerHTML = '<button class="big" id="btnNextHand" style="grid-column:1/-1">' + (last ? '查看总成绩' : '下一手 →') + '</button>';
+      $('endBox').innerHTML = '<div class="endbox">' + html + (canPeek ? '<div class="btns" style="margin:8px 0 0"><button class="gray" id="btnPeek">👀 看看' + C.name + '的牌</button></div>' : '') + '</div>';
+      if (canPeek) $('btnPeek').onclick = function () {
+        revealAI();
+        $('btnPeek').parentNode.innerHTML = C.name + '的牌：' + aiHandText();
+        say(S.aiBluff ? '坦白说，刚才我是在诈唬，我只有 ' + aiHandText() + '。下次可以多抓我几次 😅' : '我拿的是 ' + aiHandText() + '，你弃得没错。', S.aiBluff ? 'oops' : 'normal');
+        P.track('play', 'peek', S.aiBluff ? 'bluff' : 'value');
+      };
+      $('btnNextHand').onclick = function () { nextResolve && nextResolve(); };
+    }
+    function waitNext() { return new Promise(function (r) { nextResolve = r; }); }
+
+    // ================= 主流程 =================
+    var nets = [], total = 0;
+    $('btnStart').onclick = async function () {
+      P.store('nick', $('nick').value.trim());
+      $('heroName').textContent = P.store('nick') || '你';
+      $('intro').classList.add('hidden'); $('game').classList.remove('hidden');
+      $('aiAv').innerHTML = avatarSVG(54);
+      P.track('play', 'start', isChallenge ? 'challenge' : 'new');
+      for (var i = 0; i < N; i++) {
+        $('total').textContent = '累计 ' + sgn(total) + ' BB';
+        var net = await playHand(i);
+        nets.push(net); total = r05(total + net);
+        $('total').textContent = '累计 ' + sgn(total) + ' BB';
+        P.track('play', 'hand_end', String(net));
+        await waitNext();
+        window.scrollTo(0, 0);
+      }
+      showResult();
+    };
+
+    // ================= 结果 =================
+    var myName, myLink, verdict = '';
+    function handsHTML(arr) {
+      return arr.map(function (v, i) {
+        var bg = v > 0 ? 'rgba(67,181,129,.35)' : v < 0 ? 'rgba(224,82,82,.35)' : 'rgba(224,176,42,.3)';
+        return '<div style="background:' + bg + '">第' + (i + 1) + '手<br><b>' + sgn(v) + '</b></div>';
+      }).join('');
+    }
+    function showResult() {
+      $('game').classList.add('hidden'); $('result').classList.remove('hidden'); window.scrollTo(0, 0);
+      myName = P.store('nick') || '神秘牌手';
+      var w = nets.filter(function (v) { return v > 0; }).length, l = nets.filter(function (v) { return v < 0; }).length;
+      $('resName').textContent = myName + ' vs ' + C.name;
+      $('resTotal').textContent = sgn(total) + ' BB';
+      $('resTotal').style.color = total >= 0 ? '#ffd54a' : '#ff8a80';
+      $('resLine').textContent = '赢 ' + w + ' 手 · 输 ' + l + ' 手';
+      $('resHands').innerHTML = handsHTML(nets);
+      $('byeAv').innerHTML = avatarSVG(48);
+      $('byeText').innerHTML = '<b>' + C.name + '</b>：' + C.bye(total);
+      if (isChallenge) {
+        var win = total > oppTotal, tie = total === oppTotal;
+        verdict = tie ? '平局' : win ? '你赢了 🎉' : '你输了 😤';
+        $('vsBox').classList.remove('hidden');
+        $('vsBox').innerHTML = '<div class="center" style="font-size:20px;font-weight:800">' + verdict + '</div>' +
+          '<div class="vs"><div><div class="name">' + P.esc(myName) + '</div><div class="pts">' + sgn(total) + '</div></div>' +
+          '<div><div class="name">' + P.esc(oppName) + '</div><div class="pts">' + sgn(oppTotal) + '</div></div></div>' +
+          '<div class="center" style="font-size:12px;opacity:.6;margin-top:6px">同一套牌，比谁从' + C.name + '那里赢得多</div>';
+        $('btnShare').textContent = win ? '📨 发给 TA 炫耀一下' : '📨 把战绩发回给 TA';
+        P.track('play', 'finish_challenge', win ? 'win' : tie ? 'tie' : 'lose');
+      } else P.track('play', 'finish_new', String(total));
+      myLink = P.Track.url('play.html', 's=' + seed + '&n=' + encodeURIComponent(myName) + '&r=' + nets.map(function (v) { return Math.round(v * 2); }).join('.'));
+      try { history.replaceState(null, '', myLink); } catch (e) {}
+    }
+    $('btnShare').onclick = function () {
+      P.track('share', 'play_copy', 'g' + P.Track.gen);
+      var text = (isChallenge ? '同一套牌打' + C.name + '，我 ' + sgn(total) + ' BB，' + verdict.replace(/ .*/, '') + '！' : '我和 AI 牌手' + C.name + '打了 10 手，' + sgn(total) + ' BB。同样的牌，你能赢得比我多吗？') + ' ' + myLink;
+      P.copyText(text, function (ok) {
+        $('shareTip').classList.remove('hidden');
+        $('shareTipText').innerHTML = (ok ? '✅ 已复制，粘贴到微信聊天或群里即可。<br>' : '') + '也可以点右上角 <b>···</b> 直接转发本页。';
+      });
+    };
+    $('btnPoster').onclick = function () {
+      P.track('share', 'play_poster', 'g' + P.Track.gen);
+      var w = nets.filter(function (v) { return v > 0; }).length, l = nets.filter(function (v) { return v < 0; }).length;
+      var lines = ['赢 ' + w + ' 手 · 输 ' + l + ' 手'];
+      if (isChallenge) lines.push('对战 ' + oppName + '（' + sgn(oppTotal) + '）：' + verdict.replace(/ .*/, ''));
+      P.showPoster(P.makePoster({
+        title: '对战 AI 牌手' + C.name, name: myName, big: sgn(total) + ' BB', sub: '10 手单挑',
+        lines: lines, grid: nets.map(function (v) { return v > 0 ? 'ok' : v < 0 ? 'bad' : 'edge'; }),
+        gridLabel: '每手输赢（绿 = 赢　红 = 输　黄 = 平）', url: myLink, cta: '长按识别二维码，同样的牌，看谁赢得多'
+      }));
+    };
+    $('btnNew').onclick = function () { location.href = P.Track.url('play.html'); };
+  })();
+  </script>
+</body>
+</html>

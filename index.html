@@ -13,9 +13,15 @@
   <h1>♠ 德扑练习 ♥</h1>
   <div class="sub">纯练习 · 无筹码 · 无充值</div>
 
+  <a class="entry" id="toPlay" href="play.html" style="border-color:#C96442">
+    <h2>🤖 对战 AI 牌手阿澄 <span class="tag" style="background:#C96442">NEW</span></h2>
+    <p>10 手完整单挑，下注、加注、全下实时进行。<br>打完把链接发给朋友，<b>同样的牌</b>，比谁从阿澄那里赢得多。</p>
+    <span class="go">入座开打 →</span>
+  </a>
+
   <a class="entry" id="toPk" href="pk.html">
-    <h2>⚔️ 好友同题 PK</h2>
-    <p>10 手真实牌局决策：对手下注了，你跟还是弃？<br>打完生成挑战链接，朋友打<b>同样的 10 手牌</b>，看谁更准。</p>
+    <h2>⚔️ 决策速练 PK</h2>
+    <p>10 道决策题：对手下注了，你跟还是弃？<br>朋友做<b>同样的 10 道题</b>，看谁更准。</p>
     <span class="go">开始 PK →</span>
   </a>
 
@@ -30,7 +36,7 @@
   <script src="poker.js"></script>
   <script>
     // 透传邀请参数
-    ['toPk', 'toRank'].forEach(function (id) {
+    ['toPlay', 'toPk', 'toRank'].forEach(function (id) {
       var a = document.getElementById(id);
       if (location.search) a.href += location.search;
     });
